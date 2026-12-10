@@ -68,8 +68,24 @@ const cachedCount = unstable_cache(async (event: { id: string; state: PublicEven
 }, ["exchange-participant-count"], { revalidate: 20 });
 
 export async function getStats(): Promise<PublicStats> {
-  const row = await readEvent(activeEventSlug());
-  const event = publicEvent(row);
-  const participantCount = await cachedCount({ id: row.id, state: event.state });
-  return { event, participantCount };
+  try {
+    const row = await readEvent(activeEventSlug());
+    const event = publicEvent(row);
+    const participantCount = await cachedCount({ id: row.id, state: event.state }).catch((error: unknown) => {
+      logStatsFailure("participant_count", error);
+      return null;
+    });
+    return { event, participantCount };
+  } catch (error) {
+    if (!(error instanceof AppError)) logStatsFailure("event_schedule", error);
+    throw error;
+  }
+}
+
+function logStatsFailure(stage: string, error: unknown) {
+  const value = error instanceof Error && "code" in error ? error.code : undefined;
+  const code = typeof value === "string" && /^[A-Z0-9_]{1,64}$/.test(value)
+    ? value
+    : error instanceof Error && /timeout|timed out/i.test(error.message) ? "TIMEOUT" : "UNKNOWN";
+  console.error("Gift Exchange stats unavailable", { stage, code });
 }
