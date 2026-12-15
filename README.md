@@ -100,7 +100,7 @@ returning p.dev_username, p.dev_article_id;
 -- Check the returned entry, then issue COMMIT or ROLLBACK.
 ```
 
-During registration, the author can submit an eligible article after removal. After closing, removing an invalid article also removes that participant from the pending exchange. If an article returns to public availability before matching, rerun preflight. After matching, avoid deleting individual rows or changing assignments because other participants rely on them. Escalate post-match moderation to the event organizer and assess whole-edition removal if required. The app keeps the stored gift if DEV is temporarily unavailable and offers the author’s DEV profile if the article is confirmed removed.
+During registration, the author can submit an eligible article after removal. After closing, removing an invalid article also removes that participant from the pending exchange. If an article returns to public availability before matching, rerun preflight. After matching, avoid deleting individual rows or changing assignments because other participants rely on them. Escalate post-match moderation to the event organizer and assess whole-edition removal if required. If a matched article is removed or made private, the reveal page offers another public post by the same DEV author when available and links to the author's profile. A temporary DEV API failure keeps the stored gift available.
 
 ## Privacy and retention
 

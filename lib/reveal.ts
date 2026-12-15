@@ -5,17 +5,22 @@ import { activeEventSlug, publicEvent, type EventRow } from "./events-store";
 import { giftStatus } from "./event";
 import { articleFrom, participantFrom, type ArticleRow } from "./participants";
 import { revealName } from "./validation";
-import { articleById } from "./dev-api";
-import type { GiftSnapshot } from "./model";
+import { articleById, findAlternativeArticle } from "./dev-api";
+import type { Article, GiftSnapshot, ValidatedArticle } from "./model";
 
 interface GiftRow extends EventRow {
   dev_username: string;
   reveal_slug: string;
   author_avatar_url: string | null;
-  gift: (ArticleRow & { article_id: string }) | null;
+  gift: (ArticleRow & { article_id: string; user_id: string }) | null;
 }
 
 const liveArticle = unstable_cache((id: string) => articleById(id, 2500), ["revealed-dev-article"], { revalidate: 300 });
+const alternativeArticle = unstable_cache(findAlternativeArticle, ["revealed-dev-alternative"], { revalidate: 300 });
+
+function publicArticle({ url, title, username, author, avatar, cover, tags, readingTime }: ValidatedArticle): Article {
+  return { url, title, username, author, avatar, cover, tags, readingTime };
+}
 
 export async function getGift(input: string, mode: "status" | "gift" | "check" = "status"): Promise<GiftSnapshot> {
   const slug = revealName.safeParse(input);
@@ -25,7 +30,8 @@ export async function getGift(input: string, mode: "status" | "gift" | "check" =
      select e.id, e.slug, e.edition, e.registration_opens_at, e.registration_closes_at,
        e.reveal_at, e.matched_at, time.now as server_now, p.dev_username, p.reveal_slug, p.author_avatar_url,
        case when g.id is not null then jsonb_build_object(
-         'article_id', g.dev_article_id::text, 'dev_username', g.dev_username, 'article_url', g.article_url,
+         'article_id', g.dev_article_id::text, 'user_id', g.dev_user_id::text,
+         'dev_username', g.dev_username, 'article_url', g.article_url,
          'article_title', g.article_title, 'author_name', g.author_name, 'author_avatar_url', g.author_avatar_url,
          'article_cover_url', g.article_cover_url, 'article_tags', g.article_tags,
          'reading_time_minutes', g.reading_time_minutes
@@ -48,14 +54,15 @@ export async function getGift(input: string, mode: "status" | "gift" | "check" =
   if (mode === "check") {
     try {
       const live = await liveArticle(row.gift.article_id);
-      if (!live || String(live.articleId) !== row.gift.article_id) {
+      if (!live || String(live.articleId) !== row.gift.article_id || String(live.userId) !== row.gift.user_id) {
         snapshot.articleRemoved = true;
+        const alternative = await alternativeArticle(row.gift.dev_username, row.gift.user_id, row.gift.article_id);
+        if (alternative) snapshot.alternativeArticle = publicArticle(alternative);
       } else {
-        const { url, title, username, author, avatar, cover, tags, readingTime } = live;
-        snapshot.gift = { url, title, username, author, avatar, cover, tags, readingTime };
+        snapshot.gift = publicArticle(live);
       }
     } catch {
-      // A temporary DEV outage does not invalidate the stored gift.
+      // Treat a failed original lookup as temporary and a failed alternative lookup as profile-only.
     }
   }
   return snapshot;

@@ -47,4 +47,5 @@ export interface GiftSnapshot {
   status: GiftStatus;
   gift?: Article;
   articleRemoved?: boolean;
+  alternativeArticle?: Article;
 }
