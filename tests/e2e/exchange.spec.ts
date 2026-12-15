@@ -123,3 +123,40 @@ test("allows retrying a gift while matching is pending", async ({ page, request 
   await page.getByRole("button", { name: "Retry gift status" }).click();
   await expect(page.getByRole("button", { name: "Unwrap my gift" })).toBeEnabled();
 });
+
+test("offers a public post by the assigned author after the original gift is withdrawn", async ({ page, request }) => {
+  expect((await submission(request, 0)).status()).toBe(201);
+  expect((await submission(request, 4)).status()).toBe(201);
+  await control(request, "/close?reveal=120");
+  await control(request, "/match");
+  const early = await (await request.get("/api/gift/river?unwrap")).json();
+  expect(early).toMatchObject({ status: "wrapped" });
+  expect(early).not.toHaveProperty("alternativeArticle");
+  expect((await request.get("/api/share/reveal/river")).status()).toBe(404);
+
+  await control(request, "/close?reveal=-1");
+  await page.goto("/gift/river");
+  await page.getByRole("button", { name: "Unwrap my gift" }).click();
+  await expect(page.getByRole("heading", { name: "Your original gift is unavailable" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: posts[1].title })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read this post on DEV" })).toHaveAttribute("href", "https://dev.to/sage/growing-small-tools");
+  await expect(page.getByText(posts[4].title)).toHaveCount(0);
+  expectSocialCard((await download(page, "Download reveal PNG")).content);
+
+  const stored = await (await request.get("/api/gift/river")).json();
+  expect(stored.gift.title).toBe(posts[4].title);
+});
+
+test("offers the author profile when a withdrawn gift has no public alternative", async ({ page, request }) => {
+  expect((await submission(request, 0)).status()).toBe(201);
+  expect((await submission(request, 5)).status()).toBe(201);
+  await control(request, "/close?reveal=-1");
+  await control(request, "/match");
+  await page.goto("/gift/river");
+  await page.getByRole("button", { name: "Unwrap my gift" }).click();
+  await expect(page.getByRole("heading", { name: "Your original gift is unavailable" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Visit the author on DEV" })).toHaveAttribute("href", "https://dev.to/maple");
+  await expect(page.getByText(posts[5].title)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Download reveal PNG" })).toHaveCount(0);
+  expectSocialCard(await (await request.get("/api/share/reveal/river")).body());
+});

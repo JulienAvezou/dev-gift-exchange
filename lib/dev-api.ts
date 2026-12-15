@@ -50,7 +50,10 @@ function normalizeArticle(payload: unknown): ValidatedArticle | null {
   if (payload === null) return null;
   const parsed = articleResponse.safeParse(payload);
   if (!parsed.success) throw unavailable();
-  const article = parsed.data;
+  return toValidatedArticle(parsed.data);
+}
+
+function toValidatedArticle(article: z.output<typeof articleResponse>): ValidatedArticle | null {
   if (article.published === false || article.published_at === null) return null;
   const rawTags = article.tags ?? article.tag_list ?? [];
   const tags = (typeof rawTags === "string" ? rawTags.split(",") : rawTags)
@@ -76,6 +79,20 @@ export async function articleByPath(namespace: string, slug: string) {
 
 export async function articleById(id: string, timeout?: number) {
   return normalizeArticle(await forem(`articles/${encodeURIComponent(id)}`, timeout));
+}
+
+export async function findAlternativeArticle(username: string, userId: string, originalArticleId: string) {
+  const parameters = new URLSearchParams({ username, per_page: "10" });
+  const payload = await forem(`articles?${parameters}`, 2500);
+  if (payload === null) return null;
+  if (!Array.isArray(payload)) throw unavailable();
+  for (const candidate of payload) {
+    const parsed = articleResponse.safeParse(candidate);
+    if (!parsed.success || String(parsed.data.user.user_id) !== userId || String(parsed.data.id) === originalArticleId) continue;
+    const article = toValidatedArticle(parsed.data);
+    if (article) return article;
+  }
+  return null;
 }
 
 export async function userIdByUsername(username: string) {

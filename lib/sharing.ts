@@ -9,7 +9,10 @@ export function participationCaption(registrationOpen: boolean) {
     : `I'm part of The DEV Gift Exchange, where developers share articles and discover new perspectives. One developer. One post. One surprise.\n\n${hashtag}`;
 }
 
-export function revealCaption(article: Pick<Article, "username" | "title">) {
+export function revealCaption(article: Pick<Article, "username" | "title">, alternative = false) {
+  if (alternative) {
+    return `I discovered a post by @${article.username} through The DEV Gift Exchange! 🎁\n\n${article.title}\n\n${hashtag}`;
+  }
   return `I just unwrapped my gift from The DEV Gift Exchange! 🎁\n\n@${article.username} gifted me their article: ${article.title}\n\nA festive reminder that some of the best gifts are new perspectives.\n\n${hashtag}`;
 }
 

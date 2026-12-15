@@ -84,7 +84,7 @@ function render(data: SocialImageData, avatar: string | null, cover: string | nu
   const revealed = kind === "reveal";
   const personal = Boolean(participant);
   const background = revealed ? "#FFF5D8" : "#EFF0FF";
-  const primary = revealed ? "I unwrapped a new perspective!" :
+  const primary = revealed ? (gift ? "I unwrapped a new perspective!" : "I joined The DEV Gift Exchange!") :
     personal ? "I’m gifting knowledge this festive season." : "Gift a post. Unwrap a new perspective.";
   const secondary = gift && participant
     ? `@${clip(participant.username, 25)} received a gift from @${clip(gift.username, 25)}.`

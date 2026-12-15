@@ -10,7 +10,7 @@ import { Avatar, Cover } from "./media";
 import { CalendarButton, CopyGroup, InvitationActions, ShareCard } from "./share";
 import { Countdown, DateLabel } from "./time";
 
-function ArticleCard({ article, removed }: { article: Article; removed?: boolean }) {
+function ArticleCard({ article, alternative }: { article: Article; alternative?: boolean }) {
   return <article className="panel article-card">
     <Cover url={article.cover} />
     <div className="article-body">
@@ -21,11 +21,9 @@ function ArticleCard({ article, removed }: { article: Article; removed?: boolean
       <h2>{article.title}</h2>
       {!!article.tags.length && <div className="tags">{article.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>}
       <div className="hero-actions">
-        {removed ? <p role="status" className="panel-desc">This article is no longer public on DEV. You can still visit the developer’s profile.</p>
-          : <a className="btn btn-primary" target="_blank" rel="noopener noreferrer" href={article.url}>
-            <FileText size={16} /> Read my gift on DEV <ArrowUpRight size={15} />
-          </a>}
-        {removed && <a className="btn btn-outline" target="_blank" rel="noopener noreferrer" href={`https://dev.to/${encodeURIComponent(article.username)}`}>Visit @{article.username} on DEV <ArrowUpRight size={15} /></a>}
+        <a className="btn btn-primary" target="_blank" rel="noopener noreferrer" href={article.url}>
+          <FileText size={16} /> {alternative ? "Read this post on DEV" : "Read my gift on DEV"} <ArrowUpRight size={15} />
+        </a>
       </div>
     </div>
   </article>;
@@ -40,7 +38,8 @@ export function GiftExperience({ initial, origin, personalUrl }: {
   const [loading, setLoading] = useState(false);
   const [issue, setIssue] = useState("");
   const busy = useRef(false);
-  const { event, participant, status, gift, articleRemoved } = snapshot;
+  const { event, participant, status, gift, articleRemoved, alternativeArticle } = snapshot;
+  const readableArticle = articleRemoved ? alternativeArticle : gift;
   const open = event.state === "registration_open";
   const api = `/api/gift/${encodeURIComponent(participant.slug)}`;
   const memory = `dev-gift-unwrapped:${participant.slug}:${event.revealAt}`;
@@ -52,7 +51,9 @@ export function GiftExperience({ initial, origin, personalUrl }: {
       if (!response.ok) throw new Error();
       const next: GiftSnapshot = await response.json();
       setSnapshot((previous) => Date.parse(next.event.serverNow) < Date.parse(previous.event.serverNow) ? previous :
-        { ...next, ...(next.status === "ready" ? { gift: previous.gift, articleRemoved: previous.articleRemoved } : {}) });
+        { ...next, ...(next.status === "ready" ? {
+          gift: previous.gift, articleRemoved: previous.articleRemoved, alternativeArticle: previous.alternativeArticle,
+        } : {}) });
     } catch {
       if (manual) setIssue("We couldn’t check your gift right now. Please try again.");
     }
@@ -111,11 +112,13 @@ export function GiftExperience({ initial, origin, personalUrl }: {
     <section className="panel personal-hero">
       <div>
         <p className="eyebrow accent">Your gift · @{participant.username}</p>
-        {gift ? <h1 id="unwrapped-heading" tabIndex={-1}>Your gift is here!</h1> :
+        {gift ? <h1 id="unwrapped-heading" tabIndex={-1}>{articleRemoved ? "Meet your gifting developer" : "Your gift is here!"}</h1> :
           status === "ready" ? <h1>The wait is over.</h1> :
           status === "pending" ? <h1>Your gift is almost ready</h1> :
           <h1><span>@{participant.username},</span> your gift is waiting.</h1>}
-        <p className="panel-desc">{gift ? "A fellow developer has gifted you a new perspective." :
+        <p className="panel-desc">{gift ? (
+          articleRemoved ? `You were matched with @${alternativeArticle?.username ?? gift.username}.` : "A fellow developer has gifted you a new perspective."
+        ) :
           status === "ready" ? "Your gift is ready!" :
           status === "pending" ? "We’re putting the finishing touches on your gift. Check back shortly!" :
           "Somewhere in the DEV community, a new perspective is waiting for you."}</p>
@@ -135,11 +138,22 @@ export function GiftExperience({ initial, origin, personalUrl }: {
       {status === "ready" && !gift ? <button className="gift-art-button" type="button" aria-label="Open the wrapped gift" disabled={loading}
         onClick={() => void unwrap(true)}>{art}</button> : art}
     </section>
-    {gift ? <>
-      <ArticleCard article={gift} removed={articleRemoved} />
-      <p className="community-note">Keep the spirit of giving alive. If you enjoyed your gift, leave a reaction or a thoughtful comment on DEV to thank the developer who shared it.</p>
-      <ShareCard kind="reveal" slug={participant.slug} caption={revealCaption(gift)} url={gift.url} />
-    </> : <ShareCard kind="participation" slug={participant.slug} caption={participationCaption(open)} url={origin} />}
+    {gift && articleRemoved && <section className="panel" aria-labelledby="unavailable-gift-heading">
+      <h2 id="unavailable-gift-heading">Your original gift is unavailable</h2>
+      <p className="panel-desc">The original article is no longer public on DEV. {alternativeArticle
+        ? "Here’s another public post by the same author."
+        : "You can explore the author’s profile for more reading."}</p>
+      <div className="hero-actions">
+        <a className="btn btn-outline" target="_blank" rel="noopener noreferrer"
+          href={`https://dev.to/${encodeURIComponent(alternativeArticle?.username ?? gift.username)}`}>Visit the author on DEV <ArrowUpRight size={15} /></a>
+      </div>
+    </section>}
+    {readableArticle && <>
+      <ArticleCard article={readableArticle} alternative={articleRemoved} />
+      <p className="community-note">Keep the spirit of giving alive. If you enjoyed the article, leave a reaction or a thoughtful comment on DEV to thank the author.</p>
+      <ShareCard kind="reveal" slug={participant.slug} caption={revealCaption(readableArticle, articleRemoved)} url={readableArticle.url} />
+    </>}
+    {!gift && <ShareCard kind="participation" slug={participant.slug} caption={participationCaption(open)} url={origin} />}
     <section className="panel">
       <h2>Your reveal page</h2>
       <p className="panel-desc">This page is public. You can find it again using your DEV username.</p>
